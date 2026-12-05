@@ -38,3 +38,36 @@ echo get_class($type); //  Radebatz\TypeInfoExtras\Type\IntRangeType
 
 If your code is doing `instanceof` checks on the returned `Type`, then you will need to add another case and treat
 `Radebatz\TypeInfoExtras\Tests\Type\ExplicitType` same as `BuiltinType`.
+
+Generic classes
+---------------
+
+Two things symfony/type-info has from 8.2 on, available on every supported version.
+
+A template bound to a type when a docblock is read, for a class like `Envelope<Customer>`:
+
+```php
+<?php
+
+use Radebatz\TypeInfoExtras\Type\Type;
+use Radebatz\TypeInfoExtras\TypeResolver\StringTypeResolver as ExtraStringTypeResolver;
+use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
+use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver;
+
+$typeContext = (new TypeContextFactory(new StringTypeResolver()))->createFromClassName(Envelope::class); // @template T
+$resolver = (new ExtraStringTypeResolver())->withTemplateTypes(['T' => Type::object(Customer::class)]);
+
+echo $resolver->resolve('list<T>', $typeContext); // list<Customer>
+```
+
+And `Type::map()`, which maps a type and the types it is made of bottom-up:
+
+```php
+<?php
+
+use Radebatz\TypeInfoExtras\TypeMapper;
+
+$type = TypeMapper::map($type, fn (Type $part): Type => $part instanceof TemplateType ? Type::mixed() : $part);
+```
+
+From symfony/type-info 8.2 on, `TypeMapper::map()` calls `Type::map()`.

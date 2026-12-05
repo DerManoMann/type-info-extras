@@ -3,7 +3,11 @@
 namespace Radebatz\TypeInfoExtras\Tests\TypeResolver;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Radebatz\TypeInfoExtras\Tests\Fixtures\DummyBase;
+use Radebatz\TypeInfoExtras\Tests\Fixtures\DummyCustomer;
+use Radebatz\TypeInfoExtras\Tests\Fixtures\DummyEnvelope;
 use Radebatz\TypeInfoExtras\Tests\Fixtures\DummyInterface;
+use Radebatz\TypeInfoExtras\Tests\Fixtures\DummyPlainChild;
 use Radebatz\TypeInfoExtras\Tests\Fixtures\DummyTrait;
 use Radebatz\TypeInfoExtras\Type\ExplicitType;
 use Radebatz\TypeInfoExtras\Type\IntRangeType;
@@ -18,7 +22,9 @@ use Symfony\Component\TypeInfo\Tests\TypeResolver\StringTypeResolverTest as Base
 use Symfony\Component\TypeInfo\Type as BaseType;
 use Symfony\Component\TypeInfo\Type\UnionType;
 use Symfony\Component\TypeInfo\TypeContext\TypeContext;
+use Symfony\Component\TypeInfo\TypeContext\TypeContextFactory;
 use Symfony\Component\TypeInfo\TypeIdentifier;
+use Symfony\Component\TypeInfo\TypeResolver\StringTypeResolver as BaseStringTypeResolver;
 
 use function sprintf;
 
@@ -212,6 +218,65 @@ final class StringTypeResolverTest extends BaseTypeResolverTest
     {
         $this->expectException(UnsupportedException::class);
         $this->resolver->resolve(DummyWithConstants::class . '::UNKNOWN');
+    }
+
+    /**
+     * @return iterable<string, array{BaseType, string}>
+     */
+    public static function templateTypesDataProvider(): iterable
+    {
+        yield 'a template' => [Type::object(DummyCustomer::class), 'T'];
+        yield 'a nullable template' => [Type::nullable(Type::object(DummyCustomer::class)), '?T'];
+        yield 'a list of a template' => [Type::list(Type::object(DummyCustomer::class)), 'list<T>'];
+        yield 'two templates' => [Type::array(Type::object(DummyCustomer::class), Type::string()), 'array<K, T>'];
+        yield 'a generic class' => [Type::generic(Type::object(DummyEnvelope::class), Type::object(DummyCustomer::class)), '\\' . DummyEnvelope::class . '<T>'];
+        yield 'a union' => [Type::union(Type::object(DummyCustomer::class), Type::int()), 'T|int'];
+    }
+
+    #[DataProvider('templateTypesDataProvider')]
+    public function testResolveWithTemplateTypes(BaseType $expectedType, string $string): void
+    {
+        $typeContext = (new TypeContextFactory(new BaseStringTypeResolver()))->createFromClassName(DummyEnvelope::class);
+        $resolver = $this->resolver->withTemplateTypes(['T' => Type::object(DummyCustomer::class), 'K' => Type::string()]);
+
+        $this->assertEquals($expectedType, $resolver->resolve($string, $typeContext));
+    }
+
+    public function testTemplateTypesLeaveTheResolverAsItWas(): void
+    {
+        $typeContext = (new TypeContextFactory(new BaseStringTypeResolver()))->createFromClassName(DummyEnvelope::class);
+        $this->resolver->withTemplateTypes(['T' => Type::int()]);
+
+        $this->assertEquals(Type::template('T', Type::mixed()), $this->resolver->resolve('T', $typeContext));
+    }
+
+    public function testTemplateTypesBindOnlyTheirOwnNames(): void
+    {
+        $typeContext = (new TypeContextFactory(new BaseStringTypeResolver()))->createFromClassName(DummyEnvelope::class);
+        $resolver = $this->resolver->withTemplateTypes(['T' => Type::int()]);
+
+        $this->assertEquals(Type::template('K', Type::union(Type::int(), Type::string())), $resolver->resolve('K', $typeContext));
+    }
+
+    public function testTemplateTypesBindWhatExtendsGivesAParent(): void
+    {
+        $typeContext = (new TypeContextFactory(new BaseStringTypeResolver()))->createFromClassName(DummyEnvelope::class, DummyBase::class);
+        $resolver = $this->resolver->withTemplateTypes(['T' => Type::object(DummyCustomer::class)]);
+
+        // symfony/type-info reads `@extends` from 8.2 on
+        $expected = property_exists(TypeContext::class, 'inheritedTemplateTypes')
+            ? Type::list(Type::object(DummyCustomer::class))
+            : Type::template('T', Type::mixed());
+
+        $this->assertEquals($expected, $resolver->resolve('T', $typeContext));
+    }
+
+    public function testTemplateTypesLeaveAParentsTemplateOfTheSameName(): void
+    {
+        $typeContext = (new TypeContextFactory(new BaseStringTypeResolver()))->createFromClassName(DummyPlainChild::class, DummyBase::class);
+        $resolver = $this->resolver->withTemplateTypes(['T' => Type::object(DummyCustomer::class)]);
+
+        $this->assertEquals(Type::template('T', Type::mixed()), $resolver->resolve('T', $typeContext));
     }
 
     public function testResolveWithExtraTypeAlias(): void

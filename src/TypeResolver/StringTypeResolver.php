@@ -39,6 +39,7 @@ use PHPStan\PhpDocParser\Parser\TypeParser;
 use PHPStan\PhpDocParser\ParserConfig;
 use Radebatz\TypeInfoExtras\Type\ExplicitType;
 use Radebatz\TypeInfoExtras\Type\Type;
+use Radebatz\TypeInfoExtras\TypeMapper;
 use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\Exception\LogicException;
 use Symfony\Component\TypeInfo\Exception\UnsupportedException;
@@ -49,6 +50,7 @@ use Symfony\Component\TypeInfo\Type\BuiltinType;
 use Symfony\Component\TypeInfo\Type\CollectionType;
 use Symfony\Component\TypeInfo\Type\GenericType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
+use Symfony\Component\TypeInfo\Type\TemplateType;
 use Symfony\Component\TypeInfo\Type\UnionType;
 use Symfony\Component\TypeInfo\TypeContext\TypeContext;
 use Symfony\Component\TypeInfo\TypeIdentifier;
@@ -80,6 +82,11 @@ final class StringTypeResolver implements TypeResolverInterface
      */
     private array $resolvingExtraTypeAliases = [];
 
+    /**
+     * @var array<string, BaseType>
+     */
+    private array $templateTypes = [];
+
     private readonly Lexer $lexer;
     private readonly TypeParser $parser;
 
@@ -93,6 +100,30 @@ final class StringTypeResolver implements TypeResolverInterface
     ) {
         $this->lexer = $lexer ?? new Lexer(new ParserConfig([]));
         $this->parser = $parser ?? new TypeParser($config = new ParserConfig([]), new ConstExprParser($config));
+    }
+
+    /**
+     * A resolver that reads each given template as the type bound to it.
+     *
+     * The keys are template names of the class the type context was created for, as in
+     * `@template T`: with `T` bound to `Customer`, `list<T>` resolves to `list<Customer>`. In a
+     * context for a member the class inherits, its parent's templates stay as the parent
+     * declares them, and what `@extends` gives them is bound in turn: `Base<list<T>>` gives
+     * `list<Customer>`. symfony/type-info reads `@extends` from 8.2 on; below 8.2 an inherited
+     * member's templates stay unbound.
+     *
+     * Limits: a class or builtin type of the same name wins over a binding, a method's own
+     * template of the same name is bound as well, and a type alias the context factory resolved
+     * keeps its templates.
+     *
+     * @param array<string, BaseType> $templateTypes
+     */
+    public function withTemplateTypes(array $templateTypes): self
+    {
+        $resolver = clone $this;
+        $resolver->templateTypes = $templateTypes;
+
+        return $resolver;
     }
 
     public function resolve(mixed $subject, ?TypeContext $typeContext = null): BaseType
@@ -491,7 +522,11 @@ final class StringTypeResolver implements TypeResolverInterface
         }
 
         if (null !== $type = $typeContext?->inheritedTemplateTypes[$identifier] ?? null) {
-            return $type;
+            return [] === $this->templateTypes ? $type : TypeMapper::map($type, $this->bindTemplate(...));
+        }
+
+        if (isset($this->templateTypes[$identifier]) && (null === $typeContext || $typeContext->calledClassName === $typeContext->declaringClassName)) {
+            return $this->templateTypes[$identifier];
         }
 
         if (isset($typeContext?->templates[$identifier])) {
@@ -521,6 +556,11 @@ final class StringTypeResolver implements TypeResolverInterface
         }
 
         throw new \DomainException(\sprintf('Unhandled "%s" identifier.', $identifier));
+    }
+
+    private function bindTemplate(BaseType $type): BaseType
+    {
+        return $type instanceof TemplateType ? $this->templateTypes[$type->getName()] ?? $type : $type;
     }
 
     private function parse(string $subject): TypeNode
