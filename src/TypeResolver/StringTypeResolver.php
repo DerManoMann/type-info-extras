@@ -497,7 +497,7 @@ final class StringTypeResolver implements TypeResolverInterface
 
     private function resolveCustomIdentifier(string $identifier, ?TypeContext $typeContext): BaseType
     {
-        $className = $typeContext ? $typeContext->normalize($identifier) : $identifier;
+        $className = $typeContext ? $typeContext->normalize($identifier) : ltrim($identifier, '\\');
 
         if (!isset(self::$classExistCache[$className])) {
             self::$classExistCache[$className] = false;

@@ -17,6 +17,7 @@ use Symfony\Component\TypeInfo\Exception\InvalidArgumentException;
 use Symfony\Component\TypeInfo\Exception\LogicException;
 use Symfony\Component\TypeInfo\Exception\UnsupportedException;
 use Symfony\Component\TypeInfo\Tests\Fixtures\Dummy;
+use Symfony\Component\TypeInfo\Tests\Fixtures\DummyBackedEnum;
 use Symfony\Component\TypeInfo\Tests\Fixtures\DummyWithConstants;
 use Symfony\Component\TypeInfo\Tests\TypeResolver\StringTypeResolverTest as BaseTypeResolverTest;
 use Symfony\Component\TypeInfo\Type as BaseType;
@@ -105,6 +106,10 @@ final class StringTypeResolverTest extends BaseTypeResolverTest
         yield [Type::explicit(TypeIdentifier::STRING, 'trait-string'), 'trait-string<T>', $templateContext];
         yield [Type::explicit(TypeIdentifier::STRING, 'class-string'), sprintf('class-string<T|%s>', Dummy::class), $templateContext];
         yield [Type::explicit(TypeIdentifier::STRING, 'class-string'), 'class-string<int>'];
+
+        // a fully qualified name without a type context loses its leading backslash
+        yield [Type::object(Dummy::class), '\\' . Dummy::class];
+        yield [Type::enum(DummyBackedEnum::class), '\\' . DummyBackedEnum::class];
     }
 
     #[DataProvider('extrasResolveDataProvider')]
