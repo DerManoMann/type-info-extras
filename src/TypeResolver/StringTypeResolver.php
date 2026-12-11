@@ -325,6 +325,11 @@ final class StringTypeResolver implements TypeResolverInterface
                 return $this->resolveIntRange($node) ?? $type;
             }
 
+            // handle float ranges as simple floats
+            if ($type->isIdentifiedBy(TypeIdentifier::FLOAT)) {
+                return $type;
+            }
+
             $variableTypes = array_map(fn (TypeNode $t): BaseType => $this->getTypeFromNode($t, $typeContext), $node->genericTypes);
 
             if ($type instanceof CollectionType) {
@@ -460,19 +465,25 @@ final class StringTypeResolver implements TypeResolverInterface
             'non-positive-int' => Type::intRange(to: 0, explicitType: $identifier),
             'non-negative-int' => Type::intRange(from: 0, explicitType: $identifier),
             'non-zero-int' => BaseType::union(Type::intRange(to: -1), Type::intRange(from: 1)),
-            'float', 'double' => Type::float(),
+            'float', 'double', 'positive-float', 'negative-float', 'non-positive-float', 'non-negative-float', 'finite-float' => Type::float(),
             'string' => BaseType::string(),
             'class-string',
             'trait-string',
             'interface-string',
+            'enum-string',
             'callable-string',
             'numeric-string',
+            'decimal-int-string',
+            'non-decimal-int-string',
             'lowercase-string',
             'non-empty-lowercase-string',
+            'uppercase-string',
+            'non-empty-uppercase-string',
             'non-empty-string',
             'non-falsy-string',
             'truthy-string',
             'literal-string',
+            'non-empty-literal-string',
             'html-escaped-string' => Type::explicit(TypeIdentifier::STRING, $identifier),
             'resource' => Type::resource(),
             'object' => Type::object(),
