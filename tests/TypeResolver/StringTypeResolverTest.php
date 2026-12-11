@@ -53,6 +53,11 @@ final class StringTypeResolverTest extends BaseTypeResolverTest
                 $set[0] = new ExplicitType(TypeIdentifier::STRING, strtolower($typeName));
             }
 
+            // an enum is no argument a refinement carries, so "enum-string<Foo>" stays the refinement
+            if (str_starts_with(strtolower($typeName), 'enum-string<')) {
+                $set[0] = new ExplicitType(TypeIdentifier::STRING, 'enum-string');
+            }
+
             $set[0] = match ($typeName) {
                 'positive-int' => new IntRangeType(from: 1, to: PHP_INT_MAX, explicitType: $typeName),
                 'negative-int' => new IntRangeType(from: PHP_INT_MIN, to: -1, explicitType: $typeName),
