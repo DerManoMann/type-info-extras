@@ -19,8 +19,8 @@ class ExplicitType extends Type
      * @param T $typeIdentifier
      */
     public function __construct(
-        private readonly TypeIdentifier $typeIdentifier,
-        private readonly string $explicitType,
+        protected readonly TypeIdentifier $typeIdentifier,
+        protected readonly string $explicitType,
     ) {
     }
 
