@@ -9,8 +9,23 @@ on:
       - main
 
 jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   static-analysis:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # 8.3 installs symfony/type-info 7.x, 8.4 installs 8.x
+        php: [ '8.3', '8.4' ]
+
+    name: PHP ${{ matrix.php }}
+
     steps:
       - uses: actions/checkout@v7
         name: Checkout repository
@@ -18,7 +33,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
 
       - uses: ramsey/composer-install@v4
         with:
