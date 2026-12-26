@@ -12,9 +12,9 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
  *
  * @extends ExplicitType<TypeIdentifier::STRING>
  */
-final class ClassLikeType extends ExplicitType
+class ClassLikeType extends ExplicitType
 {
-    public function __construct(string $explicitType, private ObjectType $objectType)
+    public function __construct(string $explicitType, protected ObjectType $objectType)
     {
         parent::__construct(TypeIdentifier::STRING, $explicitType);
     }

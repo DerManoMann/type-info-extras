@@ -11,11 +11,11 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
  *
  * @extends ExplicitType<TypeIdentifier::INT>
  */
-final class IntRangeType extends ExplicitType
+class IntRangeType extends ExplicitType
 {
     public function __construct(
-        private int $from = \PHP_INT_MIN,
-        private int $to = \PHP_INT_MAX,
+        protected int $from = \PHP_INT_MIN,
+        protected int $to = \PHP_INT_MAX,
         ?string $explicitType = null,
     ) {
         parent::__construct(TypeIdentifier::INT, $explicitType ?? $this->canonical($this->from, $this->to));

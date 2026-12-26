@@ -22,9 +22,9 @@ use Symfony\Component\TypeInfo\TypeIdentifier;
  * generic, array shape and template types the same way, so the result does not depend on the
  * installed version.
  */
-final class TypeMapper
+class TypeMapper
 {
-    private static ?bool $hasMap = null;
+    protected static ?bool $hasMap = null;
 
     /**
      * Maps the type and the types it is made of bottom-up with `$mapper`.
@@ -52,7 +52,7 @@ final class TypeMapper
     /**
      * @param callable(Type): Type $mapper
      */
-    private static function mapNullable(NullableType $type, callable $mapper): Type
+    protected static function mapNullable(NullableType $type, callable $mapper): Type
     {
         $wrapped = self::map($type->getWrappedType(), $mapper);
 
@@ -66,7 +66,7 @@ final class TypeMapper
     /**
      * @param callable(Type): Type $mapper
      */
-    private static function mapUnion(UnionType $type, callable $mapper): Type
+    protected static function mapUnion(UnionType $type, callable $mapper): Type
     {
         $types = array_map(static fn (Type $part): Type => self::map($part, $mapper), $type->getTypes());
 
@@ -105,7 +105,7 @@ final class TypeMapper
     /**
      * @param callable(Type): Type $mapper
      */
-    private static function mapIntersection(IntersectionType $type, callable $mapper): Type
+    protected static function mapIntersection(IntersectionType $type, callable $mapper): Type
     {
         $types = array_map(static fn (Type $part): Type => self::map($part, $mapper), $type->getTypes());
 
@@ -121,7 +121,7 @@ final class TypeMapper
     /**
      * @param callable(Type): Type $mapper
      */
-    private static function mapArrayShape(ArrayShapeType $type, callable $mapper): Type
+    protected static function mapArrayShape(ArrayShapeType $type, callable $mapper): Type
     {
         $shape = array_map(static fn (array $item): array => array_replace($item, ['type' => self::map($item['type'], $mapper)]), $type->getShape());
         $extraKeyType = $type->getExtraKeyType() instanceof Type ? self::map($type->getExtraKeyType(), $mapper) : null;
@@ -137,7 +137,7 @@ final class TypeMapper
     /**
      * @param callable(Type): Type $mapper
      */
-    private static function mapCollection(CollectionType $type, callable $mapper): Type
+    protected static function mapCollection(CollectionType $type, callable $mapper): Type
     {
         $wrapped = self::map($type->getWrappedType(), $mapper);
 
@@ -156,7 +156,7 @@ final class TypeMapper
     /**
      * @param callable(Type): Type $mapper
      */
-    private static function mapGeneric(GenericType $type, callable $mapper): Type
+    protected static function mapGeneric(GenericType $type, callable $mapper): Type
     {
         $wrapped = self::map($type->getWrappedType(), $mapper);
         $variableTypes = array_map(static fn (Type $part): Type => self::map($part, $mapper), $type->getVariableTypes());
@@ -176,7 +176,7 @@ final class TypeMapper
     /**
      * @param callable(Type): Type $mapper
      */
-    private static function mapTemplate(TemplateType $type, callable $mapper): Type
+    protected static function mapTemplate(TemplateType $type, callable $mapper): Type
     {
         $bound = self::map($type->getBound(), $mapper);
 
@@ -190,7 +190,7 @@ final class TypeMapper
      *
      * @return list<Type>
      */
-    private static function removeDuplicates(array $types): array
+    protected static function removeDuplicates(array $types): array
     {
         $unique = [];
         $seen = [];
